@@ -306,7 +306,6 @@ backups/             Respaldos de PostgreSQL (no versionado)
 - `docs/PLAN_DESPLIEGUE.md`: compilación, configuración de Tomcat, despliegue, rollback y respaldos.
 - `docs/PLAN_MONITOREO.md`: KPIs, logs, salud, métricas y umbrales.
 - `docs/PLAN_MANTENIMIENTO.md`: mantenimiento preventivo/correctivo, cron jobs y política de respaldos.
-- `docs/GUION_SUSTENTACION.md`: guion de 10 minutos, demo, preguntas y checklist.
 - `docs/schema.sql`: esquema de la base de datos, datos de prueba y permisos de PostgreSQL.
 - `scripts/`: respaldos, restauración, verificación de salud y ejemplo de crontab.
 - `docs/javadoc/`: documentación técnica generada con Maven.
