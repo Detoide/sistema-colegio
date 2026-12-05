@@ -1,5 +1,7 @@
 # Sistema de Control de Seguimiento Académico y Matrículas
 
+**Última verificación:** 2026-12-05
+
 Aplicación web para **Prime School** que automatiza la matrícula de estudiantes, el registro de calificaciones y asistencia, la generación de boletas y la detección temprana de riesgos académicos.
 
 ## Módulos
