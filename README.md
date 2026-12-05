@@ -11,15 +11,84 @@ Aplicación web para **Prime School** que automatiza la matrícula de estudiante
 - **Alertas tempranas:** detección de riesgo por reprobación, deserción o inasistencia.
 - **Reportes:** dashboard y consultas consolidadas según el rol del usuario.
 - **Administración:** usuarios, roles, periodos, grados, secciones y cursos.
+- **Monitoreo:** logs con rotación, endpoints de salud y métricas protegidas con Spring Boot Actuator.
+- **Mantenimiento:** respaldos de PostgreSQL, verificación de salud y revisión automática de alertas.
+
+## Patrones de interfaz de usuario
+
+| Patrón | Implementación |
+|---|---|
+| Cards | Resúmenes del dashboard, formularios y tablas dentro de tarjetas Bootstrap. |
+| Breadcrumbs | Navegación contextual común en `WEB-INF/jsp/common/header.jspf`. |
+| Tabs | Pestañas de secciones, grados/cursos y vacantes en Administración > Catálogos. |
+| Modal | Confirmación de anulación de matrícula en el listado de matrículas. |
+| Toast | Notificaciones de éxito y error para las operaciones del sistema. |
+
+## Arquitectura
+
+```mermaid
+flowchart TB
+    subgraph Presentacion["Presentación"]
+        JSP[JSP + JSTL + Bootstrap 5]
+    end
+    subgraph Controladores["Controladores"]
+        C[@Controller MVC]
+    end
+    subgraph Servicios["Servicios"]
+        S[Interfaces XxxService]
+        SI[Implementaciones XxxServiceImpl]
+    end
+    subgraph Persistencia["Persistencia"]
+        R[Repositorios Spring Data JPA]
+    end
+    DB[(PostgreSQL 16\ncolegio_db)]
+
+    JSP -->|HTTP| C
+    C -->|interfaz| S
+    S --> SI
+    SI -->|interfaz| R
+    R -->|JPA/Hibernate| DB
+```
+
+La aplicación sigue una arquitectura por capas con dependencias hacia interfaces, inyección por constructor y reglas de negocio transaccionales en los servicios.
+
+## Flujo de matrícula
+
+```mermaid
+sequenceDiagram
+    actor Admin as Administrador
+    participant V as Vista JSP
+    participant C as MatriculaController
+    participant S as MatriculaService
+    participant R as Repositorios
+    participant DB as PostgreSQL
+
+    Admin->>V: Completa formulario de matrícula
+    V->>C: POST /matriculas
+    C->>S: registrar(request)
+    S->>R: Buscar estudiante, sección y periodo
+    S->>R: Verificar matrícula vigente y vacantes
+    alt Sin vacantes o matrícula duplicada
+        S-->>C: ReglaNegocioException
+        C-->>V: Formulario con mensaje de error
+    else Datos válidos
+        S->>R: Guardar matrícula y descontar vacante
+        R->>DB: Transacción
+        S-->>C: Matrícula registrada
+        C-->>V: Redirect a /matriculas con toast de éxito
+    end
+```
 
 ## Tecnologías
 
 - Java 17
-- Spring Boot 3.2.12 (Web MVC, Data JPA, Security, Validation)
+- Spring Boot 3.2.12 (Web MVC, Data JPA, Security, Validation, Actuator)
 - JSP, JSTL y Bootstrap 5
 - PostgreSQL 16 o superior
 - Maven Wrapper 3.9.9 (no requiere Maven instalado)
 - Empaquetado WAR para Tomcat 10.1
+- Logback y SLF4J para logs con rotación
+- JUnit 5, Mockito, MockMvc y JaCoCo para pruebas y cobertura
 
 ## Requisitos
 
@@ -135,7 +204,25 @@ En macOS/Linux:
 ./mvnw test
 ```
 
-Las pruebas son de integración (`@SpringBootTest`) y utilizan la base de datos configurada con los datos semilla de `docs/schema.sql`. Por ello, PostgreSQL debe estar en ejecución y `DB_PASSWORD` debe estar definida antes de lanzarlas.
+La suite incluye pruebas unitarias con Mockito y pruebas de integración con `@SpringBootTest` y MockMvc. Las pruebas de integración utilizan la base de datos configurada con los datos semilla de `docs/schema.sql`; PostgreSQL debe estar en ejecución y `DB_PASSWORD` debe estar definida antes de lanzarlas.
+
+Resultado actual: **63 pruebas, 0 fallos**. La cobertura de la capa de servicios es **75.5 % de líneas** y **73.1 % de instrucciones**. El reporte se genera en:
+
+```text
+target/site/jacoco/index.html
+```
+
+Detalle de casos y controles de seguridad: `docs/INFORME_PRUEBAS_Y_SEGURIDAD.md`.
+
+El backup/restauración se verificó el **2026-12-05**: dump de 47 KB restaurado en una base temporal, con conteos y valores de secuencias coincidentes.
+
+Para generar la documentación Javadoc:
+
+```powershell
+.\mvnw.cmd javadoc:javadoc
+```
+
+La salida se genera en `docs/javadoc/`.
 
 ## Build y despliegue
 
@@ -157,7 +244,9 @@ El archivo se genera en:
 target/sistema-matricula.war
 ```
 
-Para desplegarlo, copiarlo en el directorio `webapps` de Tomcat 10.1 y configurar las variables de conexión a PostgreSQL.
+Para desplegarlo, copiarlo en el directorio `webapps` de Tomcat 10.1 y configurar las variables de conexión a PostgreSQL. El contexto queda disponible en `http://<servidor>:8080/sistema-matricula/`.
+
+El procedimiento completo, la configuración de variables en Tomcat, la verificación posterior, el rollback y los respaldos están en `docs/PLAN_DESPLIEGUE.md`.
 
 ## Estructura del proyecto
 
@@ -167,29 +256,63 @@ mvnw, mvnw.cmd      Maven Wrapper
 .run/               Configuración de ejecución de IntelliJ
 
 src/main/java/com/primeschool/matricula/
-├── config/          Configuración de seguridad y web
+├── config/          Configuración de seguridad, scheduling y web
 ├── web/             Controladores MVC
+├── scheduler/       Tareas programadas de alertas
 ├── service/         Interfaces de negocio
 │   └── impl/        Implementaciones de servicios
 ├── repository/      Repositorios Spring Data JPA
 ├── model/           Entidades y enumeraciones
 ├── dto/             Objetos de transferencia y validaciones
-├── security/        Autenticación y sesión
+├── security/        Autenticación, sesión y eventos de login
 └── exception/       Excepciones y manejo global de errores
 
 src/main/resources/
 ├── application.properties
+├── logback-spring.xml
 └── static/          CSS e imágenes
 
 src/main/webapp/WEB-INF/jsp/
 └── Vistas JSP
 
-docs/
-├── plan_de_implementacion.md
-└── schema.sql
+src/test/java/com/primeschool/matricula/
+├── service/         Pruebas de integración
+├── service/impl/    Pruebas unitarias con Mockito
+├── scheduler/       Pruebas del scheduler
+└── web/             Pruebas de seguridad y acceso
+
+scripts/             Respaldos, restauración, salud y cron
+docs/                Planes, informe de pruebas y esquema
+logs/                Logs de la aplicación (no versionado)
+backups/             Respaldos de PostgreSQL (no versionado)
 ```
+
+## Principios SOLID aplicados
+
+| Principio | Aplicación |
+|---|---|
+| Responsabilidad única | Controladores, servicios, repositorios y vistas tienen responsabilidades separadas. |
+| Abierto/cerrado | Los módulos exponen interfaces de servicio y se pueden extender con nuevas implementaciones o reglas sin modificar los controladores. |
+| Sustitución de Liskov | Las implementaciones `XxxServiceImpl` respetan los contratos de `XxxService`. |
+| Segregación de interfaces | Cada módulo define una interfaz de servicio acotada a sus operaciones. |
+| Inversión de dependencias | Controladores y servicios dependen de interfaces; la inyección es por constructor. |
 
 ## Documentación adicional
 
 - `docs/plan_de_implementacion.md`: alcance, arquitectura, requerimientos y plan del proyecto.
+- `docs/INFORME_PRUEBAS_Y_SEGURIDAD.md`: casos de prueba, cobertura y controles de seguridad.
+- `docs/PLAN_DESPLIEGUE.md`: compilación, configuración de Tomcat, despliegue, rollback y respaldos.
+- `docs/PLAN_MONITOREO.md`: KPIs, logs, salud, métricas y umbrales.
+- `docs/PLAN_MANTENIMIENTO.md`: mantenimiento preventivo/correctivo, cron jobs y política de respaldos.
 - `docs/schema.sql`: esquema de la base de datos, datos de prueba y permisos de PostgreSQL.
+- `scripts/`: respaldos, restauración, verificación de salud y ejemplo de crontab.
+- `docs/javadoc/`: documentación técnica generada con Maven.
+
+## Referencias
+
+- Spring Boot 3.2 Reference. https://docs.spring.io/spring-boot/docs/3.2.x/reference/html/
+- Spring Security Reference. https://docs.spring.io/spring-security/reference/
+- PostgreSQL 16 Documentation. https://www.postgresql.org/docs/16/
+- Apache Tomcat 10.1 Documentation. https://tomcat.apache.org/tomcat-10.1-doc/
+- OWASP Top 10. https://owasp.org/www-project-top-ten/
+- JUnit 5 User Guide. https://junit.org/junit5/docs/current/user-guide/

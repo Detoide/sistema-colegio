@@ -19,6 +19,8 @@ import com.primeschool.matricula.repository.SeccionRepository;
 import com.primeschool.matricula.service.AlertaService;
 import com.primeschool.matricula.service.NotaService;
 import com.primeschool.matricula.service.PeriodoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +39,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class NotaServiceImpl implements NotaService {
+
+    private static final Logger log = LoggerFactory.getLogger(NotaServiceImpl.class);
 
     private static final List<EstadoMatricula> ESTADOS_ACTIVOS =
             List.of(EstadoMatricula.PENDIENTE, EstadoMatricula.CONFIRMADA);
@@ -157,6 +161,8 @@ public class NotaServiceImpl implements NotaService {
                 continue;
             }
             if (valor.compareTo(NOTA_MINIMA) < 0 || valor.compareTo(NOTA_MAXIMA) > 0) {
+                log.warn("Nota rechazada fuera de rango: matrícula={}, curso={}, periodo={}, valor={}",
+                        entry.getKey(), curso.getIdCurso(), periodo.getIdPeriodo(), valor);
                 throw new ReglaNegocioException("La calificación debe estar entre 0 y 20");
             }
             Matricula matricula = matriculasActivas.get(entry.getKey());
@@ -173,6 +179,8 @@ public class NotaServiceImpl implements NotaService {
             nota.setDocente(usuario);
             nota.setCalificacion(valor);
             notaRepository.save(nota);
+            log.info("Nota registrada: matrícula={}, curso={}, periodo={}, calificación={}",
+                    matricula.getIdMatricula(), curso.getIdCurso(), periodo.getIdPeriodo(), valor);
 
             alertaService.evaluarRiesgoAcademico(matricula.getIdMatricula(), periodo.getIdPeriodo());
         }

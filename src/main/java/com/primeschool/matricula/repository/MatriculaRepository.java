@@ -85,4 +85,12 @@ public interface MatriculaRepository extends JpaRepository<Matricula, Integer> {
      * @return cantidad de matrículas que cumplen el filtro
      */
     long countBySeccion_IdSeccionAndEstadoIn(Integer idSeccion, Collection<EstadoMatricula> estados);
+
+    /**
+     * Lista las matrículas que se encuentran en los estados indicados.
+     *
+     * @param estados estados de matrícula a incluir
+     * @return matrículas que cumplen el filtro
+     */
+    List<Matricula> findByEstadoIn(Collection<EstadoMatricula> estados);
 }

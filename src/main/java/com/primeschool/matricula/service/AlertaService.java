@@ -47,4 +47,11 @@ public interface AlertaService {
      * @return cantidad de alertas activas
      */
     long contarActivas();
+
+    /**
+     * Reevalúa las alertas de todas las matrículas activas en todos los periodos.
+     *
+     * @return cantidad de matrículas evaluadas
+     */
+    int reevaluarAlertas();
 }

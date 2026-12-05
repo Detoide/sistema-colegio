@@ -17,6 +17,8 @@ import com.primeschool.matricula.repository.SeccionRepository;
 import com.primeschool.matricula.service.AlertaService;
 import com.primeschool.matricula.service.AsistenciaService;
 import com.primeschool.matricula.service.PeriodoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class AsistenciaServiceImpl implements AsistenciaService {
+
+    private static final Logger log = LoggerFactory.getLogger(AsistenciaServiceImpl.class);
 
     private static final List<EstadoMatricula> ESTADOS_ACTIVOS =
             List.of(EstadoMatricula.PENDIENTE, EstadoMatricula.CONFIRMADA);
@@ -139,6 +143,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             try {
                 estado = EstadoAsistencia.valueOf(valor.trim().toUpperCase());
             } catch (IllegalArgumentException ex) {
+                log.warn("Asistencia rechazada: estado inválido '{}' para matrícula {}",
+                        valor, entry.getKey());
                 throw new ReglaNegocioException("Estado de asistencia inválido: " + valor);
             }
             Matricula matricula = matriculasActivas.get(entry.getKey());
@@ -152,6 +158,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             asistencia.setFecha(form.getFecha());
             asistencia.setEstado(estado);
             asistenciaRepository.save(asistencia);
+            log.info("Asistencia registrada: matrícula={}, fecha={}, estado={}",
+                    matricula.getIdMatricula(), form.getFecha(), estado);
 
             alertaService.evaluarInasistencia(matricula.getIdMatricula());
         }

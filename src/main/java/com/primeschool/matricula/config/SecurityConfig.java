@@ -2,9 +2,12 @@ package com.primeschool.matricula.config;
 
 import com.primeschool.matricula.security.UsuarioDetailsService;
 import jakarta.servlet.DispatcherType;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationEventPublisher;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -34,6 +37,17 @@ public class SecurityConfig {
     }
 
     /**
+     * Publica eventos de autenticación para que puedan registrarse en el log.
+     *
+     * @param publisher publicador de eventos de Spring
+     * @return publicador de eventos de autenticación
+     */
+    @Bean
+    public AuthenticationEventPublisher authenticationEventPublisher(ApplicationEventPublisher publisher) {
+        return new DefaultAuthenticationEventPublisher(publisher);
+    }
+
+    /**
      * Construye la cadena de filtros de seguridad con las reglas de acceso,
      * inicio y cierre de sesión y recordatorio de sesión.
      *
@@ -50,6 +64,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/login", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/admin/usuarios", "/admin/usuarios/**")
                         .hasRole("ADMINISTRADOR")
                         .requestMatchers("/admin/**", "/apoderados/**", "/estudiantes/**", "/vacantes")

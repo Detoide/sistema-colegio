@@ -64,11 +64,12 @@
                                             </form>
                                         </c:if>
                                         <c:if test="${m.estado.name() != 'ANULADA'}">
-                                            <form method="post" action="${ctx}/matriculas/${m.idMatricula}/anular" class="d-inline"
-                                                  onsubmit="return confirm('¿Anular esta matrícula? La vacante será liberada.');">
-                                                <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
-                                                <button class="btn btn-sm btn-outline-danger" type="submit">Anular</button>
-                                            </form>
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    data-bs-toggle="modal" data-bs-target="#modalAnular"
+                                                    data-action="${ctx}/matriculas/${m.idMatricula}/anular"
+                                                    data-estudiante="${fn:escapeXml(m.estudiante.nombreCompleto)}">
+                                                Anular
+                                            </button>
                                         </c:if>
                                     </c:if>
                                 </td>
@@ -81,4 +82,29 @@
         </c:choose>
     </div>
 </div>
+
+<c:if test="${esAdmin}">
+    <div class="modal fade" id="modalAnular" tabindex="-1" aria-labelledby="modalAnularLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="formAnular" method="post" action="">
+                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalAnularLabel">Anular matrícula</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1">¿Confirma la anulación de la matrícula del estudiante?</p>
+                        <p class="fw-semibold mb-2" id="detalleAnular"></p>
+                        <p class="text-muted small mb-0">La vacante de la sección será liberada.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger">Anular matrícula</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</c:if>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

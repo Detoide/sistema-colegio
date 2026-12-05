@@ -63,15 +63,80 @@
     </div>
 </nav>
 <div class="container mt-4">
-    <c:if test="${not empty ok}">
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <c:out value="${ok}"/>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
+    <c:set var="uriActual" value="${requestScope['jakarta.servlet.forward.request_uri']}"/>
+    <c:if test="${empty uriActual}">
+        <c:set var="uriActual" value="${pageContext.request.requestURI}"/>
     </c:if>
-    <c:if test="${not empty error}">
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <c:out value="${error}"/>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <c:if test="${not fn:endsWith(uriActual, '/')}">
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="${ctx}/">Inicio</a></li>
+                <c:choose>
+                    <c:when test="${fn:contains(uriActual, '/matriculas/nueva')}">
+                        <li class="breadcrumb-item"><a href="${ctx}/matriculas">Matrículas</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Nueva matrícula</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/matriculas')}">
+                        <li class="breadcrumb-item active" aria-current="page">Matrículas</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/vacantes')}">
+                        <li class="breadcrumb-item active" aria-current="page">Vacantes</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/estudiantes')}">
+                        <li class="breadcrumb-item active" aria-current="page">Estudiantes</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/apoderados')}">
+                        <li class="breadcrumb-item active" aria-current="page">Apoderados</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/registro-academico')}">
+                        <li class="breadcrumb-item active" aria-current="page">Registro académico</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/boletas')}">
+                        <li class="breadcrumb-item active" aria-current="page">Boletas</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/alertas')}">
+                        <li class="breadcrumb-item active" aria-current="page">Alertas</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/admin/usuarios')}">
+                        <li class="breadcrumb-item">Administración</li>
+                        <li class="breadcrumb-item active" aria-current="page">Usuarios</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/admin/periodos')}">
+                        <li class="breadcrumb-item">Administración</li>
+                        <li class="breadcrumb-item active" aria-current="page">Periodos</li>
+                    </c:when>
+                    <c:when test="${fn:contains(uriActual, '/admin/catalogos')}">
+                        <li class="breadcrumb-item">Administración</li>
+                        <li class="breadcrumb-item active" aria-current="page">Catálogos</li>
+                    </c:when>
+                    <c:otherwise>
+                        <li class="breadcrumb-item active" aria-current="page"><c:out value="${pageTitle}"/></li>
+                    </c:otherwise>
+                </c:choose>
+            </ol>
+        </nav>
+    </c:if>
+    <c:if test="${not empty ok || not empty error}">
+        <div class="toast-container position-fixed top-0 end-0 p-3">
+            <c:if test="${not empty ok}">
+                <div class="toast align-items-center text-bg-success border-0" role="status"
+                     aria-live="polite" aria-atomic="true" data-bs-delay="5000">
+                    <div class="d-flex">
+                        <div class="toast-body"><c:out value="${ok}"/></div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                                data-bs-dismiss="toast" aria-label="Cerrar"></button>
+                    </div>
+                </div>
+            </c:if>
+            <c:if test="${not empty error}">
+                <div class="toast align-items-center text-bg-danger border-0" role="alert"
+                     aria-live="assertive" aria-atomic="true" data-bs-delay="7000">
+                    <div class="d-flex">
+                        <div class="toast-body"><c:out value="${error}"/></div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                                data-bs-dismiss="toast" aria-label="Cerrar"></button>
+                    </div>
+                </div>
+            </c:if>
         </div>
     </c:if>

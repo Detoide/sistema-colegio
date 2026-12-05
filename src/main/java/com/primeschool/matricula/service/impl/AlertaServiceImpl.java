@@ -4,14 +4,19 @@ import com.primeschool.matricula.exception.RecursoNoEncontradoException;
 import com.primeschool.matricula.exception.ReglaNegocioException;
 import com.primeschool.matricula.model.entity.AlertaTemprana;
 import com.primeschool.matricula.model.entity.Matricula;
+import com.primeschool.matricula.model.entity.PeriodoAcademico;
 import com.primeschool.matricula.model.entity.Usuario;
 import com.primeschool.matricula.model.enums.EstadoAsistencia;
+import com.primeschool.matricula.model.enums.EstadoMatricula;
 import com.primeschool.matricula.model.enums.TipoRiesgo;
 import com.primeschool.matricula.repository.AlertaTempranaRepository;
 import com.primeschool.matricula.repository.AsistenciaRepository;
 import com.primeschool.matricula.repository.MatriculaRepository;
 import com.primeschool.matricula.repository.NotaRepository;
+import com.primeschool.matricula.repository.PeriodoAcademicoRepository;
 import com.primeschool.matricula.service.AlertaService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +34,13 @@ import java.util.List;
 @Service
 public class AlertaServiceImpl implements AlertaService {
 
+    private static final Logger log = LoggerFactory.getLogger(AlertaServiceImpl.class);
+
     private final AlertaTempranaRepository alertaRepository;
     private final NotaRepository notaRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final MatriculaRepository matriculaRepository;
+    private final PeriodoAcademicoRepository periodoRepository;
     private final BigDecimal umbralNota;
     private final int faltasParaAlerta;
 
@@ -43,6 +51,7 @@ public class AlertaServiceImpl implements AlertaService {
      * @param notaRepository repositorio de notas
      * @param asistenciaRepository repositorio de asistencias
      * @param matriculaRepository repositorio de matrículas
+     * @param periodoRepository repositorio de periodos académicos
      * @param umbralNota nota mínima para considerar riesgo de reprobación
      * @param faltasParaAlerta cantidad de faltas que genera una alerta
      */
@@ -50,12 +59,14 @@ public class AlertaServiceImpl implements AlertaService {
                              NotaRepository notaRepository,
                              AsistenciaRepository asistenciaRepository,
                              MatriculaRepository matriculaRepository,
+                             PeriodoAcademicoRepository periodoRepository,
                              @Value("${app.alertas.umbral-nota:11}") BigDecimal umbralNota,
                              @Value("${app.alertas.faltas-para-alerta:3}") int faltasParaAlerta) {
         this.alertaRepository = alertaRepository;
         this.notaRepository = notaRepository;
         this.asistenciaRepository = asistenciaRepository;
         this.matriculaRepository = matriculaRepository;
+        this.periodoRepository = periodoRepository;
         this.umbralNota = umbralNota;
         this.faltasParaAlerta = faltasParaAlerta;
     }
@@ -135,6 +146,8 @@ public class AlertaServiceImpl implements AlertaService {
         alerta.setDescripcion("Promedio " + valor + " por debajo del umbral " + umbralNota);
         alerta.setAtendida(false);
         alertaRepository.save(alerta);
+        log.info("Alerta de reprobación generada: matrícula={}, periodo={}, promedio={}",
+                idMatricula, idPeriodo, valor);
     }
 
     /**
@@ -165,6 +178,7 @@ public class AlertaServiceImpl implements AlertaService {
         alerta.setDescripcion("El estudiante acumula " + faltas + " faltas");
         alerta.setAtendida(false);
         alertaRepository.save(alerta);
+        log.info("Alerta de inasistencia generada: matrícula={}, faltas={}", idMatricula, faltas);
     }
 
     /**
@@ -173,5 +187,29 @@ public class AlertaServiceImpl implements AlertaService {
     @Override
     public long contarActivas() {
         return alertaRepository.countByAtendidaFalse();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public int reevaluarAlertas() {
+        List<Matricula> activas = matriculaRepository.findByEstadoIn(
+                List.of(EstadoMatricula.PENDIENTE, EstadoMatricula.CONFIRMADA));
+        if (activas.isEmpty()) {
+            log.info("Revisión de alertas: no hay matrículas activas");
+            return 0;
+        }
+        List<PeriodoAcademico> periodos = periodoRepository.findAllByOrderByFechaInicioAsc();
+        for (Matricula matricula : activas) {
+            evaluarInasistencia(matricula.getIdMatricula());
+            for (PeriodoAcademico periodo : periodos) {
+                evaluarRiesgoAcademico(matricula.getIdMatricula(), periodo.getIdPeriodo());
+            }
+        }
+        log.info("Revisión de alertas completada: matrículas={}, periodos={}, alertasActivas={}",
+                activas.size(), periodos.size(), contarActivas());
+        return activas.size();
     }
 }

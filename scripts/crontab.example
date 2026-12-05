@@ -1,0 +1,9 @@
+# Ejemplo de cron jobs para el Sistema de Matrículas.
+# Reemplace /opt/sistema-matricula por la ruta real del proyecto.
+# Instale con: crontab scripts/crontab.example
+
+# Backup diario de PostgreSQL a las 02:00 AM.
+0 2 * * * /opt/sistema-matricula/scripts/backup_db.sh >> /opt/sistema-matricula/logs/cron.log 2>&1
+
+# Verificación de salud cada 15 minutos.
+*/15 * * * * /opt/sistema-matricula/scripts/health_check.sh >> /opt/sistema-matricula/logs/health.log 2>&1

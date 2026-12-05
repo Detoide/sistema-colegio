@@ -286,6 +286,9 @@ GRANT USAGE ON SCHEMA public TO rol_admin, rol_docente, rol_directivo, rol_apode
  
 -- 5. ADMINISTRADOR: gestión completa de datos (sin permisos de estructura)
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rol_admin;
+-- Las secuencias de las columnas IDENTITY requieren SELECT para que pg_dump pueda respaldar su valor actual.
+GRANT SELECT, USAGE ON ALL SEQUENCES IN SCHEMA public TO rol_admin;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, USAGE ON SEQUENCES TO rol_admin;
  
 -- 6. DOCENTE: consulta datos académicos y registra notas y asistencia (no elimina)
 GRANT SELECT ON grado, seccion, estudiante, matricula, curso,

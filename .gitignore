@@ -6,5 +6,7 @@ target/
 .classpath
 .project
 *.log
+logs/
+backups/
 .env
 docs/test.txt

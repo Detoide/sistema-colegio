@@ -16,6 +16,8 @@ import com.primeschool.matricula.repository.PeriodoAcademicoRepository;
 import com.primeschool.matricula.repository.SeccionRepository;
 import com.primeschool.matricula.service.MatriculaService;
 import com.primeschool.matricula.service.PeriodoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,8 @@ import java.util.Optional;
  */
 @Service
 public class MatriculaServiceImpl implements MatriculaService {
+
+    private static final Logger log = LoggerFactory.getLogger(MatriculaServiceImpl.class);
 
     private static final List<EstadoMatricula> ESTADOS_ACTIVOS =
             List.of(EstadoMatricula.PENDIENTE, EstadoMatricula.CONFIRMADA);
@@ -150,12 +154,16 @@ public class MatriculaServiceImpl implements MatriculaService {
                         estudiante.getIdEstudiante(), periodo.getIdPeriodo());
 
         if (existente.isPresent() && ESTADOS_ACTIVOS.contains(existente.get().getEstado())) {
+            log.warn("Matrícula rechazada: estudiante {} ya tiene matrícula vigente en periodo {}",
+                    estudiante.getIdEstudiante(), periodo.getIdPeriodo());
             throw new ReglaNegocioException("El estudiante ya tiene una matrícula vigente en ese periodo");
         }
 
         long activas = matriculaRepository.countBySeccion_IdSeccionAndEstadoIn(
                 seccion.getIdSeccion(), ESTADOS_ACTIVOS);
         if (activas >= seccion.getVacantesTotales()) {
+            log.warn("Matrícula rechazada: sección {} sin vacantes (activas={}, total={})",
+                    seccion.getIdSeccion(), activas, seccion.getVacantesTotales());
             throw new ReglaNegocioException("La sección no tiene vacantes disponibles");
         }
 
@@ -169,6 +177,9 @@ public class MatriculaServiceImpl implements MatriculaService {
 
         seccion.setVacantesDisponibles((int) Math.max(0, seccion.getVacantesTotales() - activas - 1));
         seccionRepository.save(seccion);
+        log.info("Matrícula {} registrada: estudiante={}, sección={}, periodo={}, vacantes={}",
+                matricula.getIdMatricula(), estudiante.getIdEstudiante(), seccion.getIdSeccion(),
+                periodo.getIdPeriodo(), seccion.getVacantesDisponibles());
         return matricula;
     }
 
@@ -193,6 +204,8 @@ public class MatriculaServiceImpl implements MatriculaService {
                 seccion.getIdSeccion(), ESTADOS_ACTIVOS);
         seccion.setVacantesDisponibles((int) Math.max(0, seccion.getVacantesTotales() - activas));
         seccionRepository.save(seccion);
+        log.info("Matrícula {} anulada; vacantes disponibles de sección {}: {}",
+                id, seccion.getIdSeccion(), seccion.getVacantesDisponibles());
     }
 
     /**
@@ -210,6 +223,7 @@ public class MatriculaServiceImpl implements MatriculaService {
         }
         matricula.setEstado(EstadoMatricula.CONFIRMADA);
         matriculaRepository.save(matricula);
+        log.info("Matrícula {} confirmada", id);
     }
 
     /**

@@ -1,8 +1,8 @@
 # Plan de Implementación: Sistema de Control de Seguimiento Académico y Matrículas
 
 **Institución:** Prime School — Proyecto Integrador I
-**Versión:** 2.1 (alineada al esquema real `docs/schema.sql`)
-**Última actualización:** Octubre de 2026
+**Versión:** 3.0 (alineada al esquema real y al despliegue con Tomcat)
+**Última actualización:** Diciembre de 2026
 
 ---
 
@@ -57,13 +57,14 @@ Desarrollar e implementar un sistema web integral que automatice los procesos de
 |---|---|
 | Lenguaje backend | Java 17 |
 | Framework backend | Spring Boot 3.2 (Spring MVC, Spring Security, Spring Data JPA, Bean Validation) |
-| Frontend | JSP, JSTL 3.0, Bootstrap 5, JavaScript (fetch API), Chart.js |
+| Frontend | JSP, JSTL 3.0, Bootstrap 5, JavaScript |
 | Base de datos | PostgreSQL 16; esquema `docs/schema.sql` ya aplicado en `colegio_db` |
 | Migraciones | Script base `schema.sql` y scripts incrementales controlados; la base ya existe |
-| Build | Maven |
-| Pruebas | JUnit 5, Mockito, Spring Boot Test, MockMvc, Testcontainers |
+| Build | Maven (Maven Wrapper incluido) |
+| Pruebas | JUnit 5, Mockito, Spring Boot Test, MockMvc, JaCoCo |
+| Monitoreo | SLF4J + Logback y Spring Boot Actuator |
 | Servidor de aplicaciones | Tomcat 10.1 (empaquetado WAR) |
-| Despliegue | Docker y Docker Compose |
+| Despliegue | WAR en Tomcat 10.1 + PostgreSQL 16 (sin contenedores) |
 | Herramientas | Git, GitHub, Postman, IntelliJ IDEA |
 
 ### 3.2 Arquitectura por capas
@@ -109,21 +110,23 @@ Desarrollar e implementar un sistema web integral que automatice los procesos de
 - Los repositorios solo contienen operaciones de persistencia y consultas; no incluyen reglas de negocio.
 - Toda dependencia se declara contra **interfaces**, nunca contra implementaciones concretas.
 - La inyección de dependencias se realiza por **constructor**.
-- Las entidades JPA no se exponen en la vista: se usan DTOs y mappers.
+- Los formularios y respuestas compuestas usan DTOs; las entidades se exponen en las vistas de solo lectura cuando el modelo lo requiere.
 - Las excepciones de negocio se manejan de forma centralizada con `@ControllerAdvice`.
 
 ### 3.4 Estructura de paquetes
 
 ```
 com.primeschool.matricula
-├── config/          SecurityConfig, WebConfig
-├── controller/      MatriculaController, NotaController, AsistenciaController...
+├── config/          SecurityConfig, SchedulingConfig
+├── web/             controladores MVC (MatriculaController, AdminController...)
+├── scheduler/       tareas programadas (AlertaScheduler)
 ├── service/         interfaces de negocio (MatriculaService, NotaService...)
 │   └── impl/        implementaciones @Service (MatriculaServiceImpl...)
 ├── repository/      interfaces Spring Data JPA
 ├── model/entity/    entidades JPA (Rol, Usuario, Estudiante, Matricula...)
+├── model/enums/     enumeraciones de estado
 ├── dto/             request/response y validaciones
-├── mapper/          conversión entidad ↔ DTO
+├── security/        autenticación, sesión y eventos de login
 ├── exception/       excepciones de negocio y handler global
 └── src/main/webapp/WEB-INF/jsp/   vistas JSP
 ```
@@ -485,7 +488,7 @@ Estas capacidades no forman parte del esquema vigente y quedan fuera del alcance
 | **2. Seguridad y matrículas** | 5–9 | Spring Security con sesiones, BCrypt, CSRF y RBAC; reemplazo de contraseñas semilla por hashes; CRUD de estudiantes, apoderados, periodos, grados, secciones y cursos; matrícula transaccional con control de vacantes; layout JSP con Cards, Breadcrumbs, Tabs, Modales y Toast; pruebas unitarias de servicios. | **Core funcional (semana 9)** |
 | **3. Calificaciones y boletas** | 10–12 | Registro y corrección de notas por curso y periodo; validación de docente tutor y de fechas del periodo; cálculo de promedios; boletas por estudiante, sección y periodo en JSP y PDF; pruebas de integración. | **APF2 (semana 12)** |
 | **4. Asistencia, alertas y reportes** | 13–15 | Registro y corrección de asistencia diaria; motor de alertas por reprobación, deserción e inasistencia con umbrales en configuración; portal del apoderado; dashboards y reportes por rol; pruebas de reglas de alerta y concurrencia. | **Módulo de alertas (semana 15)** |
-| **5. Pruebas y despliegue** | 16–18 | Pruebas de aceptación por rol; corrección de defectos y endurecimiento de seguridad; despliegue WAR en Tomcat con PostgreSQL en Docker Compose; manual técnico y de usuario; respaldo y restauración. | **APF3 (semana 18)** |
+| **5. Pruebas y despliegue** | 16–18 | Pruebas de aceptación por rol; corrección de defectos y endurecimiento de seguridad; despliegue WAR en Tomcat 10.1 con PostgreSQL; manual técnico, plan de despliegue y guion de sustentación; respaldo y restauración. | **APF3 (semana 18)** |
 
 ### 6.2 Diagrama de Gantt referencial
 
@@ -534,7 +537,7 @@ gantt
 | 2 | Módulo de seguridad, CRUDs administrativos, módulo de matrícula, layout JSP y pruebas unitarias. | Login y RBAC funcionando; matrícula sin sobrecupo bajo concurrencia; CRUDs completos; pruebas de servicios en verde. |
 | 3 | Registro de notas, cálculo de promedios, boletas en JSP/PDF y pruebas de integración. | Notas entre 0 y 20, una por curso y periodo; validación de docente tutor y periodo; boleta correcta; pruebas de integración en verde. |
 | 4 | Registro de asistencia, motor de alertas, portal del apoderado, dashboards y reportes. | Asistencia única por día; alerta generada según umbral y sin duplicados activos; apoderado solo accede a sus hijos; reportes filtrados por rol. |
-| 5 | Sistema desplegado, suite de pruebas, manual técnico y manual de usuario. | Aprobación del APF3; cero defectos críticos; cobertura ≥ 70 % en servicios; respaldo y restauración verificados. |
+| 5 | Sistema desplegado, suite de pruebas, informe de pruebas y seguridad, plan de despliegue, monitoreo, mantenimiento y guion de sustentación. | Aprobación del APF3; cero defectos críticos; cobertura ≥ 70 % en servicios; respaldo y restauración verificados. |
 
 ### 7.2 Criterios globales de aceptación
 
@@ -551,11 +554,11 @@ gantt
 ## 8. Seguridad
 
 - **Autenticación:** Spring Security con formulario de login JSP, sesión del servidor y cierre por inactividad a los 30 minutos.
-- **Contraseñas:** BCrypt con factor 12; longitud mínima de 8 caracteres con mayúscula, minúscula y dígito; bloqueo temporal tras 5 intentos fallidos. Los datos semilla de `schema.sql` usan hashes BCrypt; no se versionan contraseñas en texto plano.
+- **Contraseñas:** BCrypt; longitud mínima de 8 caracteres con mayúscula, minúscula y dígito. Los datos semilla de `schema.sql` usan hashes BCrypt; no se versionan contraseñas en texto plano.
 - **Autorización:** RBAC en la capa de servicio a partir de `rol.nombre_rol` y de la matriz de permisos; se valida en cada petición, no solo al renderizar el menú. El docente solo opera sobre la sección de la que es tutor (`seccion.id_tutor`).
 - **Roles PostgreSQL:** `schema.sql` crea `rol_admin`, `rol_docente`, `rol_directivo`, `rol_apoderado` y usuarios `usr_*`. Estos usuarios no se usan como cuentas de la aplicación: no tienen privilegios para leer `usuario.contrasena_hash` ni `rol`, y no aplican aislamiento por fila. La aplicación se conecta con un usuario de servicio y aplica RBAC; los roles de BD quedan para acceso directo y pruebas. Si se requiere seguridad a nivel de BD, se debe implementar RLS y completar los privilegios (trabajo futuro).
 - **CSRF:** protección activa para formularios y peticiones AJAX; token incluido en cada formulario y cabecera.
-- **Sesiones:** cookies `HttpOnly`, `Secure` y `SameSite=Lax`; renovación del identificador al iniciar sesión e invalidación al cerrar.
+- **Sesiones:** cookies `HttpOnly` y `SameSite=Lax`; `Secure` se habilita al publicar con HTTPS; renovación del identificador al iniciar sesión e invalidación al cerrar.
 - **Entrada y salida:** Bean Validation en DTOs, consultas parametrizadas mediante JPA y escape de salida con JSTL `<c:out>`.
 - **Transporte:** HTTPS obligatorio en producción.
 - **Registro:** login exitoso y fallido, cambios de matrícula, anulaciones, notas y asistencia se registran en logs de aplicación. No se almacenan en una tabla de auditoría en esta versión.
@@ -571,24 +574,25 @@ gantt
 | Nivel | Herramientas | Alcance |
 |---|---|---|
 | Unitarias | JUnit 5 + Mockito | Servicios e interfaces, con repositorios simulados. |
-| Integración | Spring Boot Test, MockMvc, `@DataJpaTest` | Controladores, repositorios y reglas transaccionales. |
-| Base de datos | Testcontainers (PostgreSQL) con `schema.sql` | Restricciones, índices y consistencia de vacantes. |
-| Aceptación | Selenium (opcional) | Flujos críticos: login → matrícula → nota/asistencia → boleta → alerta. |
+| Integración | Spring Boot Test y MockMvc | Controladores, seguridad, repositorios y reglas transaccionales. |
+| Base de datos | PostgreSQL 16 de integración con `schema.sql` | Restricciones, índices y consistencia de vacantes. |
+| Aceptación | Pruebas manuales por rol | Flujos críticos: login → matrícula → nota/asistencia → boleta → alerta. |
 | Rendimiento | JMeter (opcional) | Carga de 100 usuarios concurrentes en matrícula y consultas. |
 
-- Cobertura mínima: **70 % en la capa de servicios**.
+- Cobertura mínima: **70 % en la capa de servicios**, verificada con JaCoCo.
+- Resultado actual: **63 pruebas, 0 fallos**; **75.5 % de líneas** y **73.1 % de instrucciones** en servicios.
 - Pruebas obligatorias: control de vacantes en concurrencia, unicidad de matrícula/nota/asistencia, generación y no duplicación de alertas, validación de periodo de nota y permisos por rol.
 - Las pruebas de base de datos se ejecutan en una base limpia creada con `schema.sql`; no se ejecuta el script sobre `colegio_db` de producción porque incluye `DROP TABLE`.
 
 ### 9.2 Entornos y despliegue
 
-- **Desarrollo:** PostgreSQL en Docker con `colegio_db` y la aplicación con perfil `dev`.
-- **Pruebas:** base de datos independiente creada desde `schema.sql` y datos semilla controlados.
+- **Desarrollo:** PostgreSQL local con `colegio_db` y ejecución con `spring-boot:run` o IntelliJ IDEA.
+- **Pruebas:** base de datos de integración configurada por variables de entorno, con datos semilla de `schema.sql`; las pruebas son transaccionales y no deben apuntar a producción.
 - **Producción:** WAR desplegado en Tomcat 10.1, PostgreSQL 16 y HTTPS.
 - **Cambios de esquema:** la base ya fue creada; los ajustes posteriores se aplican con scripts incrementales, nunca re-ejecutando `schema.sql` en producción.
-- **Contenedores:** Docker Compose con servicios `app` y `postgres`, volúmenes persistentes y variables de entorno para credenciales.
-- **Respaldo:** `pg_dump` diario y prueba de restauración antes del cierre del proyecto.
-- **Observabilidad:** logs estructurados, registro de errores y monitoreo básico del estado de la aplicación.
+- **Despliegue:** WAR copiado en `webapps` de Tomcat; variables `DB_URL`, `DB_USER` y `DB_PASSWORD` definidas en `setenv` del servidor. Procedimiento detallado en `docs/PLAN_DESPLIEGUE.md`.
+- **Respaldo:** `pg_dump` diario con `scripts/backup_db.sh` o `scripts/backup_db.bat` y prueba de restauración antes del cierre del proyecto.
+- **Observabilidad:** logs con rotación (`logs/app.log`), Actuator (`/actuator/health` y `/actuator/metrics`) y revisión automática de alertas con `@Scheduled`.
 - **CI (opcional):** GitHub Actions para compilar, ejecutar pruebas y generar el WAR.
 
 ---

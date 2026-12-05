@@ -8,6 +8,8 @@ import com.primeschool.matricula.model.entity.Usuario;
 import com.primeschool.matricula.repository.RolRepository;
 import com.primeschool.matricula.repository.UsuarioRepository;
 import com.primeschool.matricula.service.UsuarioService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +27,8 @@ import java.util.List;
  */
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
+
+    private static final Logger log = LoggerFactory.getLogger(UsuarioServiceImpl.class);
 
     private static final List<String> ROLES_PERMITIDOS =
             List.of("ADMINISTRADOR", "DIRECTIVO", "DOCENTE");
@@ -98,6 +102,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     public Usuario crear(UsuarioRequest request) {
         String correo = request.getCorreo().trim().toLowerCase();
         if (usuarioRepository.existsByCorreo(correo)) {
+            log.warn("Creación de usuario rechazada: correo duplicado {}", correo);
             throw new ReglaNegocioException("Ya existe un usuario con ese correo");
         }
         String nombreRol = request.getRol().trim().toUpperCase();
@@ -117,7 +122,10 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuario.setContrasenaHash(passwordEncoder.encode(request.getPassword()));
         usuario.setRol(rol);
         usuario.setActivo(true);
-        return usuarioRepository.save(usuario);
+        Usuario guardado = usuarioRepository.save(usuario);
+        log.info("Usuario creado: id={}, correo={}, rol={}",
+                guardado.getIdUsuario(), guardado.getCorreo(), nombreRol);
+        return guardado;
     }
 
     private boolean esAdministradorActual() {

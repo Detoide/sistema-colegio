@@ -101,6 +101,27 @@ class SecurityAccessIntegrationTest {
     }
 
     @Test
+    void healthEsPublicoPeroMetricasRequierenAutenticacion() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/metrics"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    @WithUserDetails("docente@colegio.test")
+    void docenteNoAccedeAMetricasDetalladas() throws Exception {
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithUserDetails("admin@colegio.test")
+    void administradorAccedeAMetricasDetalladas() throws Exception {
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/info")).andExpect(status().isOk());
+    }
+
+    @Test
     @WithUserDetails("docente@colegio.test")
     void formulariosPostExigenCsrf() throws Exception {
         mvc.perform(post("/notas"))

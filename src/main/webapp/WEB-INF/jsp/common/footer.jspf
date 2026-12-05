@@ -4,5 +4,27 @@
     © 2026 Prime School. Todos los derechos reservados.
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.toast').forEach(function (elemento) {
+            new bootstrap.Toast(elemento).show();
+        });
+
+        var modalAnular = document.getElementById('modalAnular');
+        if (modalAnular) {
+            modalAnular.addEventListener('show.bs.modal', function (evento) {
+                var boton = evento.relatedTarget;
+                var formulario = document.getElementById('formAnular');
+                var detalle = document.getElementById('detalleAnular');
+                if (boton && formulario) {
+                    formulario.action = boton.getAttribute('data-action');
+                    if (detalle) {
+                        detalle.textContent = boton.getAttribute('data-estudiante') || '';
+                    }
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>
